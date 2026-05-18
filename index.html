@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>주식 분석 대시보드</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1f2d45;
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: linear-gradient(135deg, #1a237e 0%, #0d47a1 50%, #0288d1 100%);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 20px rgba(0,0,0,.5);
+  }
+  .header-logo { font-size: 22px; font-weight: 900; letter-spacing: -1px; }
+  .header-ticker {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: rgba(255,255,255,.15);
+    padding: 3px 10px;
+    border-radius: 4px;
+  }
+
+  .search-bar {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+    align-items: center;
+  }
+  .search-bar input {
+    background: rgba(255,255,255,.1);
+    border: 1px solid rgba(255,255,255,.2);
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    width: 160px;
+    font-family: 'Noto Sans KR', sans-serif;
+    outline: none;
+    transition: .2s;
+  }
+  .search-bar input::placeholder { color: rgba(255,255,255,.5); }
+  .search-bar input:focus { border-color: var(--accent2); background: rgba(255,255,255,.15); }
+  .btn-search {
+    background: var(--accent2);
+    color: #fff;
+    border: none;
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s;
+    font-family: 'Noto Sans KR', sans-serif;
+  }
+  .btn-search:hover { background: #0891b2; transform: translateY(-1px); }
+  .btn-search:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  /* ── BANNER ── */
+  .banner {
+    background: linear-gradient(90deg, #1e40af, #0e7490);
+    padding: 18px 24px;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+    border-bottom: 2px solid var(--border);
+  }
+  .banner span { color: #fbbf24; }
+
+  /* ── LAYOUT ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 120px);
+  }
+
+  /* ── LEFT PANEL ── */
+  .left-panel {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px 16px;
+    overflow-y: auto;
+  }
+
+  .stock-info {
+    text-align: center;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .stock-name { font-size: 18px; font-weight: 900; }
+  .stock-ticker-big {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text2);
+    margin-top: 2px;
+  }
+  .stock-price {
+    font-family: var(--mono);
+    font-size: 32px;
+    font-weight: 700;
+    color: #fff;
+    margin-top: 12px;
+  }
+  .price-change {
+    font-family: var(--mono);
+    font-size: 15px;
+    margin-top: 4px;
+    font-weight: 600;
+  }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+
+  /* Score circle */
+  .score-section {
+    text-align: center;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .score-label { font-size: 13px; color: var(--text2); margin-bottom: 10px; }
+  .score-circle {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: conic-gradient(var(--accent) 0deg, var(--accent) 0deg, var(--border) 0deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    position: relative;
+    transition: 1s;
+  }
+  .score-inner {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .score-num {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .score-max { font-size: 11px; color: var(--text3); }
+  .score-grade {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 12px;
+    border-radius: 12px;
+    margin-top: 10px;
+    display: inline-block;
+  }
+  .grade-a { background: rgba(34,197,94,.2); color: var(--green); border: 1px solid var(--green); }
+  .grade-b { background: rgba(59,130,246,.2); color: var(--accent); border: 1px solid var(--accent); }
+  .grade-c { background: rgba(245,158,11,.2); color: var(--yellow); border: 1px solid var(--yellow); }
+  .grade-d { background: rgba(239,68,68,.2); color: var(--red); border: 1px solid var(--red); }
+
+  /* Stats rows */
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-key { color: var(--text2); }
+  .stat-val { font-family: var(--mono); font-weight: 600; }
+
+  /* ── RIGHT PANEL ── */
+  .right-panel {
+    padding: 20px;
+    overflow-y: auto;
+  }
+
+  /* Chart */
+  .chart-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .chart-title { font-size: 16px; font-weight: 700; }
+  .chart-tabs { display: flex; gap: 6px; }
+  .chart-tab {
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    transition: .2s;
+    font-family: 'Noto Sans KR', sans-serif;
+  }
+  .chart-tab.active, .chart-tab:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .chart-wrapper { position: relative; height: 280px; }
+
+  /* Analysis sections */
+  .section-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    padding: 14px 0 12px;
+    border-bottom: 2px solid var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title .badge {
+    font-size: 11px;
+    background: var(--accent);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+
+  .canslim-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .canslim-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+    transition: .2s;
+  }
+  .canslim-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .canslim-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .canslim-card.good::before { background: var(--green); }
+  .canslim-card.warn::before { background: var(--yellow); }
+  .canslim-card.bad::before { background: var(--red); }
+  .canslim-card.neu::before { background: var(--text3); }
+
+  .card-letter {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    opacity: .15;
+    position: absolute;
+    right: 12px;
+    top: 8px;
+  }
+  .card-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; }
+  .card-value {
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight: 700;
+    margin: 6px 0;
+    line-height: 1;
+  }
+  .card-desc { font-size: 11px; color: var(--text2); }
+  .card-status {
+    font-size: 10px;
+    font-weight: 700;
+    margin-top: 6px;
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .status-good { background: rgba(34,197,94,.15); color: var(--green); }
+  .status-warn { background: rgba(245,158,11,.15); color: var(--yellow); }
+  .status-bad  { background: rgba(239,68,68,.15);  color: var(--red); }
+  .status-neu  { background: rgba(100,116,139,.15); color: var(--text3); }
+
+  /* Tech indicators */
+  .indicator-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .indicator-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    transition: .2s;
+  }
+  .indicator-card:hover { border-color: var(--accent2); }
+  .ind-name { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+  .ind-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .ind-sub { font-size: 11px; color: var(--text3); }
+  .ind-bar {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 8px;
+    overflow: hidden;
+  }
+  .ind-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s ease;
+  }
+
+  /* Loading */
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,14,26,.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    opacity: 0;
+    pointer-events: none;
+    transition: .3s;
+  }
+  .loading-overlay.show { opacity: 1; pointer-events: all; }
+  .loader-box {
+    text-align: center;
+    padding: 40px 60px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+  .spinner {
+    width: 50px; height: 50px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-text { color: var(--text2); font-size: 14px; }
+
+  /* Error */
+  .error-msg {
+    background: rgba(239,68,68,.1);
+    border: 1px solid rgba(239,68,68,.3);
+    color: var(--red);
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  /* Empty state */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 400px;
+    color: var(--text3);
+    gap: 12px;
+  }
+  .empty-icon { font-size: 60px; opacity: .4; }
+  .empty-text { font-size: 16px; }
+  .empty-sub { font-size: 13px; color: var(--text3); }
+
+  /* 52w range bar */
+  .range-bar-wrap { padding: 8px 0; }
+  .range-labels { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+  .range-track { height: 6px; background: var(--border); border-radius: 3px; position: relative; }
+  .range-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--red), var(--green)); }
+  .range-thumb {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid var(--accent);
+    position: absolute;
+    top: -3px;
+    transform: translateX(-50%);
+    transition: left 1s ease;
+  }
+
+  /* Volume bar chart */
+  .vol-mini {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 30px;
+    margin-top: 6px;
+  }
+  .vol-bar {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    min-height: 2px;
+    transition: height 1s ease;
+  }
+
+  .api-note {
+    background: rgba(59,130,246,.08);
+    border: 1px solid rgba(59,130,246,.2);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: var(--text2);
+    margin-bottom: 16px;
+  }
+  .api-note a { color: var(--accent2); text-decoration: none; }
+  .api-note a:hover { text-decoration: underline; }
+
+  .api-key-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .api-key-row input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    outline: none;
+  }
+  .api-key-row input:focus { border-color: var(--accent); }
+  .btn-save-key {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: .2s;
+  }
+  .btn-save-key:hover { border-color: var(--accent); color: var(--text); }
+
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .left-panel { border-right: none; border-bottom: 1px solid var(--border); }
+    .canslim-grid, .indicator-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loader-box">
+    <div class="spinner"></div>
+    <div class="loader-text" id="loadingText">데이터 불러오는 중...</div>
+  </div>
+</div>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-logo">📈 StockLens</div>
+  <div class="header-ticker" id="headerTicker">—</div>
+  <div class="search-bar">
+    <input type="text" id="tickerInput" placeholder="티커 입력 (예: AAPL)" maxlength="10">
+    <button class="btn-search" id="searchBtn" onclick="analyzeStock()">분석</button>
+  </div>
+</div>
+
+<!-- Banner -->
+<div class="banner" id="bannerText">
+  <span>📊</span> 종목을 입력하고 <span>종합 분석</span>을 시작하세요.
+</div>
+
+<div class="main-grid">
+  <!-- Left Panel -->
+  <div class="left-panel">
+    <div id="leftContent">
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <div class="empty-text">종목을 검색하세요</div>
+        <div class="empty-sub">티커 심볼을 입력 후 분석 버튼을 누르세요</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="right-panel">
+    <div id="errorMsg" class="error-msg"></div>
+
+    <div class="api-note">
+      💡 <strong>API 키 설정</strong> — <a href="https://www.alphavantage.co/support/#api-key" target="_blank">Alpha Vantage</a>에서 무료 API 키를 받으세요 (분당 5회 / 하루 500회).
+      <div class="api-key-row">
+        <input type="text" id="apiKeyInput" placeholder="Alpha Vantage API 키 입력..." autocomplete="off">
+        <button class="btn-save-key" onclick="saveApiKey()">저장</button>
+      </div>
+    </div>
+
+    <div id="rightContent">
+      <div class="empty-state">
+        <div class="empty-icon">📉</div>
+        <div class="empty-text">분석 결과가 여기에 표시됩니다</div>
+        <div class="empty-sub">상단 검색창에 종목 티커를 입력해주세요</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────
+let priceChart = null;
+let apiKey = localStorage.getItem('av_api_key') || 'demo';
+
+// Init API key input
+document.getElementById('apiKeyInput').value = apiKey === 'demo' ? '' : apiKey;
+document.getElementById('tickerInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyzeStock();
+});
+
+function saveApiKey() {
+  const k = document.getElementById('apiKeyInput').value.trim();
+  if (!k) return;
+  apiKey = k;
+  localStorage.setItem('av_api_key', k);
+  document.getElementById('apiKeyInput').value = k;
+  showToast('API 키가 저장되었습니다 ✓');
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.textContent = msg;
+  Object.assign(t.style, {
+    position:'fixed', bottom:'24px', right:'24px',
+    background:'#22c55e', color:'#fff',
+    padding:'10px 20px', borderRadius:'8px',
+    fontSize:'13px', fontWeight:'700', zIndex:'9999',
+    boxShadow:'0 4px 20px rgba(0,0,0,.4)',
+    transition:'opacity .3s', fontFamily:'Noto Sans KR, sans-serif'
+  });
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 400); }, 2500);
+}
+
+function loading(show, txt = '데이터 불러오는 중...') {
+  document.getElementById('loadingOverlay').classList.toggle('show', show);
+  document.getElementById('loadingText').textContent = txt;
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+// ─── MAIN ANALYZE ────────────────────────────────────────────────────────
+async function analyzeStock() {
+  const ticker = document.getElementById('tickerInput').value.trim().toUpperCase();
+  if (!ticker) { showToast('티커를 입력해주세요'); return; }
+
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true;
+  showError('');
+  loading(true, '주가 데이터 수집 중...');
+
+  try {
+    const [overview, daily, income] = await Promise.all([
+      fetchOverview(ticker),
+      fetchDaily(ticker),
+      fetchIncome(ticker)
+    ]);
+
+    if (overview.Note || overview.Information) {
+      throw new Error('API 호출 한도 초과. 잠시 후 다시 시도하거나 유료 API 키를 사용하세요.');
+    }
+    if (!overview.Symbol) {
+      throw new Error(`"${ticker}" 종목을 찾을 수 없습니다. 티커를 확인해주세요.`);
+    }
+
+    loading(true, '기술 지표 계산 중...');
+    const prices = parseDailyPrices(daily);
+    const indicators = calcIndicators(prices);
+    const financials = parseFinancials(overview, income);
+    const canslim = calcCanslim(overview, income, indicators);
+    const score = calcScore(canslim, indicators);
+
+    loading(true, '차트 생성 중...');
+    renderLeft(overview, prices, indicators, score, financials);
+    renderRight(overview, prices, indicators, canslim, financials);
+    document.getElementById('headerTicker').textContent = ticker;
+    document.getElementById('bannerText').innerHTML =
+      `<span>📊</span> <strong>${overview.Name || ticker}</strong> · ${overview.Exchange || ''} · <span>${overview.Sector || '—'}</span>`;
+
+  } catch (err) {
+    showError('⚠ ' + err.message);
+    console.error(err);
+  } finally {
+    loading(false);
+    btn.disabled = false;
+  }
+}
+
+// ─── ALPHA VANTAGE API ───────────────────────────────────────────────────
+async function fetchOverview(ticker) {
+  const r = await fetch(`https://www.alphavantage.co/query?function=OVERVIEW&symbol=${ticker}&apikey=${apiKey}`);
+  return r.json();
+}
+async function fetchDaily(ticker) {
+  const r = await fetch(`https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${ticker}&outputsize=compact&apikey=${apiKey}`);
+  return r.json();
+}
+async function fetchIncome(ticker) {
+  const r = await fetch(`https://www.alphavantage.co/query?function=INCOME_STATEMENT&symbol=${ticker}&apikey=${apiKey}`);
+  return r.json();
+}
+
+// ─── PARSE PRICES ────────────────────────────────────────────────────────
+function parseDailyPrices(data) {
+  const ts = data['Time Series (Daily)'];
+  if (!ts) return [];
+  return Object.entries(ts)
+    .sort((a, b) => a[0] > b[0] ? 1 : -1)
+    .slice(-100)
+    .map(([date, d]) => ({
+      date,
+      open:  parseFloat(d['1. open']),
+      high:  parseFloat(d['2. high']),
+      low:   parseFloat(d['3. low']),
+      close: parseFloat(d['4. close']),
+      vol:   parseInt(d['5. volume'])
+    }));
+}
+
+// ─── INDICATORS ──────────────────────────────────────────────────────────
+function ema(arr, n) {
+  const k = 2 / (n + 1);
+  let e = arr[0];
+  return arr.map(v => { e = v * k + e * (1 - k); return e; });
+}
+
+function calcIndicators(prices) {
+  if (!prices.length) return {};
+  const closes = prices.map(p => p.close);
+  const ema20 = ema(closes, 20);
+  const ema50 = ema(closes, 50);
+  const ema200 = ema(closes, 200);
+
+  // RSI
+  const rsi = calcRSI(closes, 14);
+
+  // MACD
+  const ema12 = ema(closes, 12);
+  const ema26 = ema(closes, 26);
+  const macdLine = ema12.map((v, i) => v - ema26[i]);
+  const signal = ema(macdLine, 9);
+  const macdHist = macdLine.map((v, i) => v - signal[i]);
+
+  // ATR
+  const atr = calcATR(prices, 14);
+
+  // Volume SMA
+  const vols = prices.map(p => p.vol);
+  const volSma20 = avg(vols.slice(-20));
+
+  const last = prices[prices.length - 1];
+  const prev = prices[prices.length - 2];
+  const high52 = Math.max(...prices.slice(-52).map(p => p.high));
+  const low52  = Math.min(...prices.slice(-52).map(p => p.low));
+  const pct52pos = ((last.close - low52) / (high52 - low52)) * 100;
+
+  return {
+    ema20: ema20[ema20.length - 1],
+    ema50: ema50[ema50.length - 1],
+    ema200: ema200[ema200.length - 1],
+    rsi: rsi[rsi.length - 1],
+    macd: macdLine[macdLine.length - 1],
+    macdSignal: signal[signal.length - 1],
+    macdHist: macdHist[macdHist.length - 1],
+    atr: atr[atr.length - 1],
+    volRatio: last.vol / volSma20,
+    high52, low52, pct52pos,
+    lastClose: last.close,
+    lastVol: last.vol,
+    prevClose: prev ? prev.close : last.close,
+    allEma20: ema20,
+    allEma50: ema50,
+    allEma200: ema200,
+    prices
+  };
+}
+
+function calcRSI(closes, n) {
+  let gains = 0, losses = 0;
+  for (let i = 1; i <= n; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d > 0) gains += d; else losses -= d;
+  }
+  let avgG = gains / n, avgL = losses / n;
+  const rsi = [100 - 100 / (1 + avgG / avgL)];
+  for (let i = n + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    avgG = (avgG * (n - 1) + Math.max(d, 0)) / n;
+    avgL = (avgL * (n - 1) + Math.max(-d, 0)) / n;
+    rsi.push(100 - 100 / (1 + (avgL === 0 ? Infinity : avgG / avgL)));
+  }
+  return rsi;
+}
+
+function calcATR(prices, n) {
+  const trs = prices.map((p, i) => {
+    if (i === 0) return p.high - p.low;
+    const prev = prices[i - 1];
+    return Math.max(p.high - p.low, Math.abs(p.high - prev.close), Math.abs(p.low - prev.close));
+  });
+  return ema(trs, n);
+}
+
+function avg(arr) { return arr.reduce((a, b) => a + b, 0) / arr.length; }
+
+// ─── FINANCIALS ───────────────────────────────────────────────────────────
+function parseFinancials(ov, income) {
+  const annuals = income?.annualReports || [];
+  const r0 = annuals[0] || {};
+  const r1 = annuals[1] || {};
+  const rev0 = parseFloat(r0.totalRevenue || 0);
+  const rev1 = parseFloat(r1.totalRevenue || 0);
+  const revGrowth = rev1 ? ((rev0 - rev1) / Math.abs(rev1)) * 100 : null;
+  const eps0 = parseFloat(r0.reportedEPS || ov.EPS || 0);
+  const eps1 = parseFloat(annuals[1]?.reportedEPS || 0);
+  const epsGrowth = eps1 ? ((eps0 - eps1) / Math.abs(eps1)) * 100 : null;
+
+  return {
+    pe: parseFloat(ov.PERatio) || null,
+    eps: parseFloat(ov.EPS) || null,
+    roe: parseFloat(ov.ReturnOnEquityTTM) || null,
+    roa: parseFloat(ov.ReturnOnAssetsTTM) || null,
+    divYield: parseFloat(ov.DividendYield) || null,
+    beta: parseFloat(ov.Beta) || null,
+    marketCap: parseFloat(ov.MarketCapitalization) || null,
+    revGrowth, epsGrowth,
+    profitMargin: parseFloat(ov.ProfitMargin) || null,
+    debtToEquity: parseFloat(ov.DebtToEquityRatio || ov['Debt/EquityRatio']) || null,
+    week52High: parseFloat(ov['52WeekHigh']) || null,
+    week52Low:  parseFloat(ov['52WeekLow']) || null,
+    analystTarget: parseFloat(ov.AnalystTargetPrice) || null,
+    sharesFloat: parseFloat(ov.SharesFloat) || null,
+    instOwn: parseFloat(ov.PercentInstitutions) || null,
+    insiderOwn: parseFloat(ov.PercentInsiders) || null,
+    forwardPE: parseFloat(ov.ForwardPE) || null,
+    pegRatio: parseFloat(ov.PEGRatio) || null,
+    pbRatio: parseFloat(ov.PriceToBookRatio) || null,
+  };
+}
+
+// ─── CAN SLIM ─────────────────────────────────────────────────────────────
+function calcCanslim(ov, income, ind) {
+  const f = parseFinancials(ov, income);
+  const ep = f.epsGrowth;
+  const rg = f.revGrowth;
+  const rs = ind.pct52pos; // simplified RS proxy
+
+  return [
+    {
+      letter: 'C',
+      label: '분기 EPS 성장',
+      value: ep !== null ? ep.toFixed(1) + '%' : '—',
+      rawValue: ep,
+      desc: '전년 동기 대비 분기 EPS 성장률',
+      status: ep === null ? 'neu' : ep >= 25 ? 'good' : ep >= 10 ? 'warn' : 'bad'
+    },
+    {
+      letter: 'A',
+      label: '연간 EPS 성장',
+      value: ep !== null ? ep.toFixed(1) + '%' : '—',
+      rawValue: ep,
+      desc: '최근 3~5년 연간 EPS 성장 추이',
+      status: ep === null ? 'neu' : ep >= 25 ? 'good' : ep >= 10 ? 'warn' : 'bad'
+    },
+    {
+      letter: 'N',
+      label: '신제품/신고가',
+      value: rs !== undefined ? rs.toFixed(0) + '%' : '—',
+      rawValue: rs,
+      desc: '52주 고가 대비 현재 위치',
+      status: rs >= 75 ? 'good' : rs >= 50 ? 'warn' : 'bad'
+    },
+    {
+      letter: 'S',
+      label: '수급 / 거래량',
+      value: ind.volRatio ? (ind.volRatio * 100).toFixed(0) + '%' : '—',
+      rawValue: ind.volRatio ? ind.volRatio * 100 : null,
+      desc: '20일 평균 거래량 대비 당일 비율',
+      status: !ind.volRatio ? 'neu' : ind.volRatio >= 1.5 ? 'good' : ind.volRatio >= 0.8 ? 'warn' : 'bad'
+    },
+    {
+      letter: 'L',
+      label: '업종 리더',
+      value: f.profitMargin !== null ? (f.profitMargin * 100).toFixed(1) + '%' : '—',
+      rawValue: f.profitMargin ? f.profitMargin * 100 : null,
+      desc: '순이익률 기반 업종 내 위치',
+      status: !f.profitMargin ? 'neu' : f.profitMargin * 100 >= 15 ? 'good' : f.profitMargin * 100 >= 5 ? 'warn' : 'bad'
+    },
+    {
+      letter: 'I',
+      label: '기관 매수',
+      value: f.instOwn !== null ? (f.instOwn * 100).toFixed(1) + '%' : '—',
+      rawValue: f.instOwn ? f.instOwn * 100 : null,
+      desc: '기관 보유 비율',
+      status: !f.instOwn ? 'neu' : f.instOwn * 100 >= 50 ? 'good' : f.instOwn * 100 >= 20 ? 'warn' : 'bad'
+    },
+    {
+      letter: 'M',
+      label: '시장 방향',
+      value: ind.ema20 && ind.ema200 ? (ind.ema20 > ind.ema200 ? '상승' : '하락') : '—',
+      rawValue: ind.ema20 && ind.ema200 ? (ind.ema20 > ind.ema200 ? 1 : 0) : null,
+      desc: 'EMA 20 > EMA 200 기준 추세',
+      status: !ind.ema20 ? 'neu' : ind.ema20 > ind.ema200 ? 'good' : 'bad'
+    },
+    {
+      letter: 'R',
+      label: '매출 성장',
+      value: rg !== null ? rg.toFixed(1) + '%' : '—',
+      rawValue: rg,
+      desc: '전년 대비 연간 매출 성장률',
+      status: rg === null ? 'neu' : rg >= 20 ? 'good' : rg >= 5 ? 'warn' : 'bad'
+    },
+  ];
+}
+
+function calcScore(canslim, ind) {
+  let pts = 0, max = 0;
+  canslim.forEach(c => {
+    max += 10;
+    if (c.status === 'good') pts += 10;
+    else if (c.status === 'warn') pts += 5;
+  });
+  // Add tech bonus
+  if (ind.rsi > 50) pts += 5; max += 5;
+  if (ind.macdHist > 0) pts += 5; max += 5;
+  return Math.round((pts / max) * 100);
+}
+
+// ─── RENDER LEFT ──────────────────────────────────────────────────────────
+function renderLeft(ov, prices, ind, score, fin) {
+  const last = prices[prices.length - 1];
+  const prev = prices[prices.length - 2];
+  const chg = last.close - prev.close;
+  const chgPct = (chg / prev.close) * 100;
+  const isPos = chg >= 0;
+
+  const gradeDeg = Math.round((score / 100) * 360);
+  const grade = score >= 80 ? 'A' : score >= 65 ? 'B' : score >= 50 ? 'C' : 'D';
+  const gradeClass = 'grade-' + grade.toLowerCase();
+
+  const fmtNum = (n, dec = 2) => n !== null && n !== undefined ? n.toFixed(dec) : '—';
+  const fmtPct = (n) => n !== null && n !== undefined ? (n * 100).toFixed(2) + '%' : '—';
+  const fmtBig = (n) => {
+    if (!n) return '—';
+    if (n >= 1e12) return (n / 1e12).toFixed(2) + 'T';
+    if (n >= 1e9)  return (n / 1e9).toFixed(2) + 'B';
+    if (n >= 1e6)  return (n / 1e6).toFixed(2) + 'M';
+    return n.toLocaleString();
+  };
+
+  document.getElementById('leftContent').innerHTML = `
+    <div class="stock-info">
+      <div class="stock-name">${ov.Name || ov.Symbol}</div>
+      <div class="stock-ticker-big">${ov.Symbol} · ${ov.Exchange || '—'}</div>
+      <div class="stock-price">$${last.close.toFixed(2)}</div>
+      <div class="price-change ${isPos ? 'pos' : 'neg'}">
+        ${isPos ? '▲' : '▼'} ${Math.abs(chg).toFixed(2)} (${Math.abs(chgPct).toFixed(2)}%)
+      </div>
+    </div>
+
+    <div class="score-section">
+      <div class="score-label">종합 분석 점수 (CAN SLIM + 기술)</div>
+      <div class="score-circle" id="scoreCircle"
+           style="background: conic-gradient(var(--accent) ${gradeDeg}deg, var(--border) ${gradeDeg}deg)">
+        <div class="score-inner">
+          <div class="score-num">${score}</div>
+          <div class="score-max">/100</div>
+        </div>
+      </div>
+      <div class="score-grade ${gradeClass}">${grade}등급</div>
+    </div>
+
+    <div>
+      <div class="stat-row"><span class="stat-key">섹터</span><span class="stat-val" style="color:var(--accent2);font-size:11px">${ov.Sector || '—'}</span></div>
+      <div class="stat-row"><span class="stat-key">업종</span><span class="stat-val" style="font-size:10px;color:var(--text2)">${(ov.Industry || '—').slice(0,22)}</span></div>
+      <div class="stat-row"><span class="stat-key">시가총액</span><span class="stat-val">${fmtBig(fin.marketCap)}</span></div>
+      <div class="stat-row"><span class="stat-key">PER</span><span class="stat-val ${fin.pe && fin.pe < 25 ? 'pos' : 'neg'}">${fmtNum(fin.pe)}</span></div>
+      <div class="stat-row"><span class="stat-key">Forward PER</span><span class="stat-val">${fmtNum(fin.forwardPE)}</span></div>
+      <div class="stat-row"><span class="stat-key">EPS</span><span class="stat-val">${fmtNum(fin.eps)}</span></div>
+      <div class="stat-row"><span class="stat-key">PEG 비율</span><span class="stat-val">${fmtNum(fin.pegRatio)}</span></div>
+      <div class="stat-row"><span class="stat-key">PBR</span><span class="stat-val">${fmtNum(fin.pbRatio)}</span></div>
+      <div class="stat-row"><span class="stat-key">ROE</span><span class="stat-val ${fin.roe && fin.roe > 0.15 ? 'pos' : ''}">${fmtPct(fin.roe)}</span></div>
+      <div class="stat-row"><span class="stat-key">순이익률</span><span class="stat-val">${fmtPct(fin.profitMargin)}</span></div>
+      <div class="stat-row"><span class="stat-key">배당수익률</span><span class="stat-val">${fin.divYield ? (fin.divYield * 100).toFixed(2) + '%' : '—'}</span></div>
+      <div class="stat-row"><span class="stat-key">베타</span><span class="stat-val">${fmtNum(fin.beta)}</span></div>
+      <div class="stat-row"><span class="stat-key">RSI (14)</span><span class="stat-val ${ind.rsi > 70 ? 'neg' : ind.rsi < 30 ? 'pos' : ''}">${fmtNum(ind.rsi, 1)}</span></div>
+      <div class="stat-row"><span class="stat-key">52주 고가</span><span class="stat-val">${fmtNum(ind.high52)}</span></div>
+      <div class="stat-row"><span class="stat-key">52주 저가</span><span class="stat-val">${fmtNum(ind.low52)}</span></div>
+      <div class="stat-row">
+        <span class="stat-key">애널리스트 목표가</span>
+        <span class="stat-val ${fin.analystTarget > last.close ? 'pos' : 'neg'}">
+          ${fin.analystTarget ? '$' + fmtNum(fin.analystTarget) : '—'}
+        </span>
+      </div>
+    </div>
+  `;
+}
+
+// ─── RENDER RIGHT ─────────────────────────────────────────────────────────
+function renderRight(ov, prices, ind, canslim, fin) {
+  const last = prices[prices.length - 1];
+
+  // 52w range
+  const pct52 = ind.pct52pos.toFixed(1);
+  const upside = fin.analystTarget ? (((fin.analystTarget - last.close) / last.close) * 100).toFixed(1) : null;
+
+  // RSI bar color
+  const rsiColor = ind.rsi > 70 ? 'var(--red)' : ind.rsi < 30 ? 'var(--green)' : 'var(--accent)';
+
+  document.getElementById('rightContent').innerHTML = `
+    <!-- Chart -->
+    <div class="chart-section">
+      <div class="chart-header">
+        <div class="chart-title">📈 주가 차트 + 이동평균</div>
+        <div class="chart-tabs">
+          <button class="chart-tab active">1M</button>
+          <button class="chart-tab">3M</button>
+          <button class="chart-tab">6M</button>
+        </div>
+      </div>
+      <div class="chart-wrapper"><canvas id="priceChart"></canvas></div>
+    </div>
+
+    <!-- 52w range -->
+    <div class="chart-section" style="margin-bottom:20px">
+      <div style="font-size:13px;font-weight:700;margin-bottom:12px">📐 52주 가격 범위</div>
+      <div class="range-bar-wrap">
+        <div class="range-labels">
+          <span>저가 $${ind.low52.toFixed(2)}</span>
+          <span>현재가 $${last.close.toFixed(2)}</span>
+          <span>고가 $${ind.high52.toFixed(2)}</span>
+        </div>
+        <div class="range-track">
+          <div class="range-fill" style="width:100%"></div>
+          <div class="range-thumb" style="left:${pct52}%"></div>
+        </div>
+        <div style="text-align:center;margin-top:6px;font-family:var(--mono);font-size:12px;color:var(--text2)">
+          52주 저가 대비 위치: <span style="color:var(--accent);font-weight:700">${pct52}%</span>
+          ${upside ? ` · 목표가 업사이드: <span style="color:var(--green);font-weight:700">+${upside}%</span>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <!-- CAN SLIM -->
+    <div class="section-title">
+      🏆 CAN SLIM 분석
+      <span class="badge">8개 지표</span>
+    </div>
+    <div class="canslim-grid">
+      ${canslim.map(c => `
+        <div class="canslim-card ${c.status}">
+          <div class="card-letter">${c.letter}</div>
+          <div class="card-label">${c.letter} — ${c.label}</div>
+          <div class="card-value ${c.status === 'good' ? 'pos' : c.status === 'bad' ? 'neg' : ''}">${c.value}</div>
+          <div class="card-desc">${c.desc}</div>
+          <span class="card-status status-${c.status}">
+            ${c.status === 'good' ? '✓ 우수' : c.status === 'warn' ? '△ 보통' : c.status === 'bad' ? '✗ 미흡' : '— 데이터 없음'}
+          </span>
+        </div>
+      `).join('')}
+    </div>
+
+    <!-- Technical Indicators -->
+    <div class="section-title">
+      📡 기술 지표
+      <span class="badge">주요 6개</span>
+    </div>
+    <div class="indicator-grid">
+      <div class="indicator-card">
+        <div class="ind-name">RSI (14일)</div>
+        <div class="ind-value" style="color:${rsiColor}">${ind.rsi.toFixed(1)}</div>
+        <div class="ind-sub">${ind.rsi > 70 ? '⚠ 과매수 구간' : ind.rsi < 30 ? '✓ 과매도 구간' : '중립 구간'}</div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${ind.rsi}%;background:${rsiColor}"></div></div>
+      </div>
+      <div class="indicator-card">
+        <div class="ind-name">MACD</div>
+        <div class="ind-value ${ind.macdHist > 0 ? 'pos' : 'neg'}">${ind.macd.toFixed(3)}</div>
+        <div class="ind-sub">시그널: ${ind.macdSignal.toFixed(3)} · 히스토그램: ${ind.macdHist > 0 ? '+' : ''}${ind.macdHist.toFixed(3)}</div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${Math.min(Math.abs(ind.macdHist / ind.macd) * 100, 100)}%;background:${ind.macdHist > 0 ? 'var(--green)' : 'var(--red)'}"></div></div>
+      </div>
+      <div class="indicator-card">
+        <div class="ind-name">EMA 20 / 50 / 200</div>
+        <div class="ind-value" style="font-size:16px">
+          <span style="color:#3b82f6">$${ind.ema20.toFixed(2)}</span>
+        </div>
+        <div class="ind-sub">
+          EMA50: $${ind.ema50.toFixed(2)} · EMA200: $${ind.ema200.toFixed(2)}
+        </div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${ind.ema20 > ind.ema200 ? 100 : 40}%;background:${ind.ema20 > ind.ema200 ? 'var(--green)' : 'var(--red)'}"></div></div>
+      </div>
+      <div class="indicator-card">
+        <div class="ind-name">ATR (14일)</div>
+        <div class="ind-value">${ind.atr.toFixed(2)}</div>
+        <div class="ind-sub">변동성 지표 · 일일 평균 범위</div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${Math.min((ind.atr / last.close) * 500, 100)}%;background:var(--yellow)"></div></div>
+      </div>
+      <div class="indicator-card">
+        <div class="ind-name">거래량 비율 (vs 20일 평균)</div>
+        <div class="ind-value ${ind.volRatio >= 1.5 ? 'pos' : ind.volRatio < 0.7 ? 'neg' : ''}">${(ind.volRatio * 100).toFixed(0)}%</div>
+        <div class="ind-sub">${ind.volRatio >= 1.5 ? '⬆ 평균 초과 (강한 수급)' : ind.volRatio < 0.7 ? '⬇ 평균 미달' : '📊 평균 수준'}</div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${Math.min(ind.volRatio * 60, 100)}%;background:var(--accent2)"></div></div>
+      </div>
+      <div class="indicator-card">
+        <div class="ind-name">추세 상태</div>
+        <div class="ind-value" style="font-size:18px">
+          ${ind.ema20 > ind.ema50 && ind.ema50 > ind.ema200 ? '<span class="pos">강한 상승</span>' :
+            ind.ema20 < ind.ema50 && ind.ema50 < ind.ema200 ? '<span class="neg">강한 하락</span>' :
+            '<span style="color:var(--yellow)">혼조 추세</span>'}
+        </div>
+        <div class="ind-sub">EMA 20 ${ind.ema20 > ind.ema50 ? '>' : '<'} EMA 50 ${ind.ema50 > ind.ema200 ? '>' : '<'} EMA 200</div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${ind.ema20 > ind.ema50 && ind.ema50 > ind.ema200 ? 90 : ind.ema20 < ind.ema50 && ind.ema50 < ind.ema200 ? 15 : 50}%;background:${ind.ema20 > ind.ema200 ? 'var(--green)' : 'var(--red)'}"></div></div>
+      </div>
+    </div>
+
+    <!-- Financials -->
+    <div class="section-title">
+      💰 재무 지표
+    </div>
+    <div class="indicator-grid">
+      <div class="indicator-card">
+        <div class="ind-name">EPS 성장률 (연간)</div>
+        <div class="ind-value ${fin.epsGrowth > 0 ? 'pos' : 'neg'}">${fin.epsGrowth !== null ? fin.epsGrowth.toFixed(1) + '%' : '—'}</div>
+        <div class="ind-sub">전년 대비 주당순이익 변화</div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${fin.epsGrowth ? Math.min(Math.abs(fin.epsGrowth), 100) : 0}%;background:${fin.epsGrowth > 0 ? 'var(--green)' : 'var(--red)'}"></div></div>
+      </div>
+      <div class="indicator-card">
+        <div class="ind-name">매출 성장률 (연간)</div>
+        <div class="ind-value ${fin.revGrowth > 0 ? 'pos' : 'neg'}">${fin.revGrowth !== null ? fin.revGrowth.toFixed(1) + '%' : '—'}</div>
+        <div class="ind-sub">전년 대비 매출 변화율</div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${fin.revGrowth ? Math.min(Math.abs(fin.revGrowth), 100) : 0}%;background:${fin.revGrowth > 0 ? 'var(--green)' : 'var(--red)'}"></div></div>
+      </div>
+      <div class="indicator-card">
+        <div class="ind-name">기관 보유 비율</div>
+        <div class="ind-value">${fin.instOwn !== null ? (fin.instOwn * 100).toFixed(1) + '%' : '—'}</div>
+        <div class="ind-sub">기관투자자 보유 주식 비율</div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${fin.instOwn ? fin.instOwn * 100 : 0}%;background:var(--accent)"></div></div>
+      </div>
+      <div class="indicator-card">
+        <div class="ind-name">내부자 보유 비율</div>
+        <div class="ind-value">${fin.insiderOwn !== null ? (fin.insiderOwn * 100).toFixed(1) + '%' : '—'}</div>
+        <div class="ind-sub">임원/내부자 보유 주식 비율</div>
+        <div class="ind-bar"><div class="ind-fill" style="width:${fin.insiderOwn ? fin.insiderOwn * 100 : 0}%;background:var(--accent2)"></div></div>
+      </div>
+    </div>
+  `;
+
+  // Draw chart
+  drawPriceChart(prices, ind);
+
+  // Tab listeners
+  document.querySelectorAll('.chart-tab').forEach((btn, i) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.chart-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const days = [20, 60, 100][i];
+      drawPriceChart(prices.slice(-days), {
+        allEma20: ind.allEma20.slice(-days),
+        allEma50: ind.allEma50.slice(-days),
+        allEma200: ind.allEma200.slice(-days),
+      });
+    });
+  });
+}
+
+// ─── CHART ───────────────────────────────────────────────────────────────
+function drawPriceChart(prices, ind) {
+  if (priceChart) { priceChart.destroy(); }
+  const labels = prices.map(p => p.date.slice(5));
+  const closes = prices.map(p => p.close);
+
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  priceChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: '종가',
+          data: closes,
+          borderColor: '#e2e8f0',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.1,
+          fill: {
+            target: 'origin',
+            above: 'rgba(59,130,246,0.05)'
+          }
+        },
+        {
+          label: 'EMA 20',
+          data: ind.allEma20,
+          borderColor: '#3b82f6',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3
+        },
+        {
+          label: 'EMA 50',
+          data: ind.allEma50,
+          borderColor: '#f59e0b',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          borderDash: [4, 2]
+        },
+        {
+          label: 'EMA 200',
+          data: ind.allEma200,
+          borderColor: '#ef4444',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          borderDash: [6, 3]
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          labels: {
+            color: '#94a3b8',
+            font: { size: 11 },
+            boxWidth: 20,
+            padding: 12
+          }
+        },
+        tooltip: {
+          backgroundColor: '#1a2235',
+          borderColor: '#1f2d45',
+          borderWidth: 1,
+          titleColor: '#e2e8f0',
+          bodyColor: '#94a3b8',
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: $${ctx.parsed.y.toFixed(2)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#64748b', maxTicksLimit: 8, font: { size: 10 } },
+          grid: { color: '#1f2d45' }
+        },
+        y: {
+          ticks: {
+            color: '#64748b',
+            font: { size: 10 },
+            callback: v => '$' + v.toFixed(2)
+          },
+          grid: { color: '#1f2d45' }
+        }
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
